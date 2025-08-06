@@ -9,32 +9,32 @@ jobs:
     timeout-minutes: 360
 
     steps:
-    - name: Ekstrak ngrok.zip dari repo
+    - name: Download Ngrok
       run: |
+        Invoke-WebRequest -Uri "https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-stable-windows-amd64.zip" -OutFile "ngrok.zip"
         Expand-Archive ngrok.zip -DestinationPath "$env:USERPROFILE\ngrok"
 
-    - name: Autentikasi Ngrok
+    - name: Authenticate Ngrok
       run: |
-        & "$env:USERPROFILE\ngrok\ngrok.exe" authtoken 2vQVdz7F82brwtpTYKFJbELmqq6_3zsmPpHoBTN7QX13u6JQ4
+        & "$env:USERPROFILE\ngrok\ngrok.exe" authtoken YOUR_NGROK_AUTH_TOKEN_HERE
 
-    - name: Aktifkan RDP dan atur password
+    - name: Enable RDP and Set Password
       run: |
         net user runneradmin Hapis@1234
         Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0
         Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
 
-    - name: Jalankan Ngrok TCP Tunnel (background)
+    - name: Start Ngrok Tunnel
       run: |
         Start-Process -FilePath "$env:USERPROFILE\ngrok\ngrok.exe" -ArgumentList "tcp 3389" -WindowStyle Hidden
         Start-Sleep -Seconds 10
 
-    - name: Ambil Alamat RDP
+    - name: Get Ngrok RDP Address
       shell: pwsh
       run: |
         $maxAttempts = 10
         $attempt = 0
         $success = $false
-
         while (-not $success -and $attempt -lt $maxAttempts) {
           try {
             $response = Invoke-RestMethod -Uri http://127.0.0.1:4040/api/tunnels
@@ -48,7 +48,6 @@ jobs:
             $attempt++
           }
         }
-
         if (-not $success) {
-          Write-Host "❌ Gagal mendapatkan alamat Ngrok. Pastikan tunnel berjalan."
+          Write-Host "❌ Failed to get Ngrok address. Make sure tunnel is running."
         }
